@@ -9,7 +9,7 @@ from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
-from sklearn.metrics import accuracy_score
+from sklearn.metrics import accuracy_score, f1_score, classification_report, confusion_matrix
 
 from sklearn.linear_model import LogisticRegression
 from sklearn.neural_network import MLPClassifier
@@ -108,6 +108,64 @@ X_train = preprocessor.fit_transform(X_train)
 X_val = preprocessor.transform(X_val)
 X_test = preprocessor.transform(X_test)
 
-print("Training:", X_train.shape)
-print("Validation:", X_val.shape)
-print("Testing:", X_test.shape)
+
+# hyperparameter configurations
+architectures = [(32,), (64,), (64, 32)]
+learning_rates = [0.001, 0.01]
+
+configs = []
+
+for architecture in architectures:
+    for lr in learning_rates:
+        configs.append({
+            "hidden_layer_sizes": architecture,
+            "activation": "relu",
+            "solver": "adam",
+            "learning_rate_init": lr,
+            "max_iter": 100,
+            "random_state": seed
+        })
+
+# train and evaluate each configuration
+tuning_results = []
+best_model = None
+best_score = -1
+best_config = None
+
+for cfg in configs:
+    print("\nTraining:", cfg, flush=True)
+
+    mlp = MLPClassifier(**cfg)
+    mlp.fit(X_train, y_train)
+
+    val_predictions = mlp.predict(X_val)
+
+    train_acc = mlp.score(X_train, y_train)
+    val_acc = mlp.score(X_val, y_val)
+    val_f1 = f1_score(y_val, val_predictions, average="macro")
+
+    tuning_results.append({
+        "architecture": cfg["hidden_layer_sizes"],
+        "learning_rate": cfg["learning_rate_init"],
+        "train_acc": train_acc,
+        "val_acc": val_acc,
+        "val_f1": val_f1
+    })
+
+    print(tuning_results[-1], flush=True)
+
+    # select model with highest validation macro F1
+    if val_f1 > best_score:
+        best_score = val_f1
+        best_model = mlp
+        best_config = cfg
+
+# display hyperparameter tuning results
+tuning_table = pd.DataFrame(tuning_results)
+
+print("\nHyperparameter Tuning Results:")
+print(tuning_table.to_string(index=False))
+
+print("\nBest Configuration:")
+print(best_config)
+
