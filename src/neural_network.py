@@ -169,3 +169,25 @@ print(tuning_table.to_string(index=False))
 print("\nBest Configuration:")
 print(best_config)
 
+# evaluating best model on held-out test data
+assert best_model is not None
+
+test_predictions = best_model.predict(X_test)
+
+test_acc = accuracy_score(y_test, test_predictions)
+test_f1 = f1_score(y_test, test_predictions, average="macro")
+
+print("\nFinal Test Results:")
+print("Accuracy:", test_acc)
+print("Macro F1:", test_f1)
+
+print("\nClassification Report:")
+print(classification_report(
+    y_test,
+    test_predictions,
+    zero_division=0
+))
+
+
+
+
