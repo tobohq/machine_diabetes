@@ -110,21 +110,38 @@ X_test = preprocessor.transform(X_test)
 
 
 # hyperparameter configurations
-architectures = [(32,), (64,), (64, 32)]
-learning_rates = [0.001, 0.01]
+architectures = [(8,), (16,), (32,)]
+alphas = [0.01, 0.1, 1.0]
 
 configs = []
 
 for architecture in architectures:
-    for lr in learning_rates:
+    for alpha in alphas:
         configs.append({
             "hidden_layer_sizes": architecture,
             "activation": "relu",
             "solver": "adam",
-            "learning_rate_init": lr,
+            "learning_rate_init": 0.001,
+            "alpha": alpha,
+            "early_stopping": True,
+            "validation_fraction": 0.1,
+            "n_iter_no_change": 10,
             "max_iter": 100,
             "random_state": seed
         })
+
+# majority class baseline
+majority_class = y_train.mode()[0]
+
+baseline_predictions = np.full(
+    len(y_val), majority_class
+)
+
+print("Baseline Validation Accuracy:",
+      accuracy_score(y_val, baseline_predictions))
+
+print("Baseline Validation Macro F1:",
+      f1_score(y_val, baseline_predictions, average="macro"))
 
 # train and evaluate each configuration
 tuning_results = []
@@ -149,7 +166,8 @@ for cfg in configs:
         "learning_rate": cfg["learning_rate_init"],
         "train_acc": train_acc,
         "val_acc": val_acc,
-        "val_f1": val_f1
+        "val_f1": val_f1,
+        "alpha": cfg["alpha"] 
     })
 
     print(tuning_results[-1], flush=True)
@@ -187,6 +205,58 @@ print(classification_report(
     test_predictions,
     zero_division=0
 ))
+
+# plot training loss of best model
+plt.figure(figsize=(8, 5))
+
+epochs = range(1, len(best_model.loss_curve_) + 1)
+
+plt.plot(epochs, best_model.loss_curve_)
+plt.xlabel("Epoch")
+plt.ylabel("Training Loss")
+plt.title("Feedforward Neural Network Training Loss")
+plt.grid(alpha=0.3)
+plt.tight_layout()
+plt.savefig("ffnn_training_loss.png", dpi=300)
+plt.close()
+
+# compare hyperparameter configurations
+labels = [
+    f"{r['architecture']}\nAlpha={r['alpha']}"
+    for r in tuning_results
+]
+
+x = np.arange(len(labels))
+
+plt.figure(figsize=(10, 5))
+
+plt.plot(
+    x, tuning_table["train_acc"],
+    marker="o", label="Training Accuracy"
+)
+
+plt.plot(
+    x, tuning_table["val_acc"],
+    marker="o", label="Validation Accuracy"
+)
+
+plt.plot(
+    x, tuning_table["val_f1"],
+    marker="o", label="Validation Macro F1"
+)
+
+plt.xticks(x, labels)
+plt.xlabel("Hyperparameter Configuration")
+plt.ylabel("Score")
+plt.title("Feedforward Neural Network Performance")
+plt.legend()
+plt.grid(alpha=0.3)
+plt.tight_layout()
+plt.savefig("ffnn_hyperparameter_comparison.png", dpi=300)
+plt.close()
+
+# save experimental results
+tuning_table.to_csv("ffnn_tuning_results.csv", index=False)
 
 
 
