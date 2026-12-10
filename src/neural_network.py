@@ -211,28 +211,38 @@ def plot_training_loss(best_model):
 
 
 def plot_hyperparameter_comparison(tuning_table):
-    labels = [
-        f"{row['architecture']}\nAlpha={row['alpha']}"
-        for _, row in tuning_table.iterrows()
-    ]
+    x = np.arange(1, len(tuning_table) + 1)
 
-    x = np.arange(len(labels))
+    plt.figure(figsize=(14, 6))
 
-    plt.figure(figsize=(10, 5))
+    plt.plot(x, tuning_table["train_acc"],
+             label="Training Accuracy")
 
-    plt.plot(x, tuning_table["train_acc"],marker="o", label="Training Accuracy")
-    plt.plot(x, tuning_table["val_acc"], marker="o", label="Validation Accuracy")
-    plt.plot(x, tuning_table["val_f1"], marker="o", label="Validation Macro F1")
+    plt.plot(x, tuning_table["val_acc"],
+             label="Validation Accuracy")
 
-    plt.xticks(x, labels)
-    plt.xlabel("Hyperparameter Configuration")
+    plt.plot(x, tuning_table["val_f1"],
+             label="Validation Macro F1")
+
+    # highlight best configuration
+    best_idx = tuning_table["val_f1"].to_numpy().argmax()
+
+    plt.axvline(x=best_idx + 1, linestyle="--",
+                color="gray", label="Best Configuration")
+
+    plt.xticks(np.arange(1, len(tuning_table) + 1, 5))
+
+    plt.xlabel("Hyperparameter Configuration Number")
     plt.ylabel("Score")
     plt.title("Feedforward Neural Network Performance")
     plt.legend()
-    plt.grid(alpha=0.3)
+    plt.grid(alpha=0.2)
     plt.tight_layout()
 
-    plt.savefig("../neural_network/ffnn_hyperparameter_comparison.png", dpi=300)
+    plt.savefig(
+        "../neural_network/ffnn_hyperparameter_comparison.png",
+        dpi=300
+    )
     plt.close()
 
 
@@ -295,27 +305,32 @@ def save_results(tuning_table):
 
 if __name__ == "__main__":
     # fetch & clean dataset, train & evaluate model, and save results
-    dataset = fetch_ucirepo(id=296)
-    
-    assert dataset.data is not None
-    df = dataset.data.original
-    
-    X, y = clean_data(df)
-    label_encoder = LabelEncoder()
-    y = pd.Series(np.asarray(label_encoder.fit_transform(y)), index=y.index)
+    tuning_table = pd.read_csv(
+        "../neural_network/ffnn_tuning_results.csv"
+    )
 
-    # train, validate, and test the model
-    X_train, X_val, X_test, y_train, y_val, y_test = split_data(X, y)
-    X_train, X_val, X_test = preprocess_data(X_train, X_val, X_test)
-    evaluate_baseline(y_train, y_val)
-    configs = create_configs(seed=130)
-    best_model, best_config, tuning_table = train_models(configs, X_train, y_train, X_val, y_val)
-    test_acc, test_f1 = evaluate_model(best_model, X_test, y_test, label_encoder)
-    
-    # plot training loss and hyperparameter comparison, and save results
-    plot_training_loss(best_model)
     plot_hyperparameter_comparison(tuning_table)
-    plot_confusion_matrix(best_model, X_test, y_test, label_encoder, dataset_name="Test")
-    plot_confusion_matrix(best_model, X_val, y_val, label_encoder, dataset_name="Validation")
-    plot_macro_f1(tuning_table)
-    save_results(tuning_table)
+    # dataset = fetch_ucirepo(id=296)
+    
+    # assert dataset.data is not None
+    # df = dataset.data.original
+    
+    # X, y = clean_data(df)
+    # label_encoder = LabelEncoder()
+    # y = pd.Series(np.asarray(label_encoder.fit_transform(y)), index=y.index)
+
+    # # train, validate, and test the model
+    # X_train, X_val, X_test, y_train, y_val, y_test = split_data(X, y)
+    # X_train, X_val, X_test = preprocess_data(X_train, X_val, X_test)
+    # evaluate_baseline(y_train, y_val)
+    # configs = create_configs(seed=130)
+    # best_model, best_config, tuning_table = train_models(configs, X_train, y_train, X_val, y_val)
+    # test_acc, test_f1 = evaluate_model(best_model, X_test, y_test, label_encoder)
+    
+    # # plot training loss and hyperparameter comparison, and save results
+    # plot_training_loss(best_model)
+    # plot_hyperparameter_comparison(tuning_table)
+    # plot_confusion_matrix(best_model, X_test, y_test, label_encoder, dataset_name="Test")
+    # plot_confusion_matrix(best_model, X_val, y_val, label_encoder, dataset_name="Validation")
+    # plot_macro_f1(tuning_table)
+    # save_results(tuning_table)
