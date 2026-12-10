@@ -8,6 +8,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.metrics import accuracy_score, f1_score, classification_report, confusion_matrix
 from sklearn.linear_model import LogisticRegression
 from sklearn.neural_network import MLPClassifier
+from sklearn.metrics import ConfusionMatrixDisplay
 
 import pandas as pd, numpy as np
 import matplotlib.pyplot as plt
@@ -90,25 +91,27 @@ def preprocess_data(X_train, X_val, X_test):
 
 
 def create_configs(seed):
-    architectures = [(8,), (16,), (32,), (16, 8), (32, 16), (32, 16, 8)]
-    alphas = [0.01, 0.1, 1.0]
+    architectures = [(8,), (16,), (32,), (64,), (128,), (16, 8), (32, 16), (32, 16, 8)]
+    alphas = [0.001, 0.01, 0.1, 1.0]
+    activation_functions = ["relu", "tanh", "logistic"]
 
     configs = []
 
     for architecture in architectures:
         for alpha in alphas:
-            configs.append({
-                "hidden_layer_sizes": architecture,
-                "activation": "relu",
-                "solver": "adam",
-                "learning_rate_init": 0.001,
-                "alpha": alpha,
-                "early_stopping": True,
-                "validation_fraction": 0.1,
-                "n_iter_no_change": 10,
-                "max_iter": 100,
-                "random_state": seed
-            })
+            for activation in activation_functions:
+                configs.append({
+                    "hidden_layer_sizes": architecture,
+                    "activation": activation,
+                    "solver": "adam",
+                    "learning_rate_init": 0.001,
+                    "alpha": alpha,
+                    "early_stopping": True,
+                    "validation_fraction": 0.1,
+                    "n_iter_no_change": 10,
+                    "max_iter": 100,
+                    "random_state": seed
+                })
     return configs
 
 
@@ -145,6 +148,7 @@ def train_models(configs, X_train, y_train, X_val, y_val):
         # store experimental results
         tuning_results.append({
             "architecture": cfg["hidden_layer_sizes"],
+            "activation": cfg["activation"],
             "learning_rate": cfg["learning_rate_init"],
             "train_acc": train_acc,
             "val_acc": val_acc,
@@ -232,6 +236,64 @@ def plot_hyperparameter_comparison(tuning_table):
     plt.close()
 
 
+def plot_confusion_matrix(model, X, y, label_encoder, dataset_name):
+    predictions = model.predict(X)
+
+    cm = confusion_matrix(
+        y, predictions,
+        labels=np.arange(len(label_encoder.classes_))
+    )
+
+    display = ConfusionMatrixDisplay(
+        confusion_matrix=cm,
+        display_labels=label_encoder.classes_
+    )
+
+    fig, ax = plt.subplots(figsize=(8, 6))
+
+    display.plot(ax=ax, cmap="viridis")
+    plt.title(f"FFNN {dataset_name} Confusion Matrix")
+    plt.tight_layout()
+
+    plt.savefig(
+        f"../neural_network/ffnn_{dataset_name.lower()}_conf_matrix.png",
+        dpi=300
+    )
+    plt.close()
+    
+
+def plot_macro_f1(tuning_table):
+    plt.figure(figsize=(12, 6))
+
+    for activation in tuning_table["activation"].unique():
+        for alpha in tuning_table["alpha"].unique():
+
+            results = tuning_table[
+                (tuning_table["activation"] == activation) &
+                (tuning_table["alpha"] == alpha)
+            ]
+
+            plt.plot(
+                results["architecture"].astype(str),
+                results["val_f1"],
+                marker="o",
+                label=f"{activation}, Alpha={alpha}"
+            )
+
+    plt.xlabel("Hidden Layer Architecture")
+    plt.ylabel("Validation Macro F1")
+    plt.title("Effect of Architecture, Activation and Regularization")
+    plt.legend()
+    plt.grid(alpha=0.3)
+    plt.tight_layout()
+
+    plt.savefig(
+        "../neural_network/ffnn_macro_f1_comparison.png",
+        dpi=300
+    )
+    plt.close()
+ 
+   
 def save_results(tuning_table):
     tuning_table.to_csv("../neural_network/ffnn_tuning_results.csv", index=False)
 
@@ -257,4 +319,7 @@ if __name__ == "__main__":
     # plot training loss and hyperparameter comparison, and save results
     plot_training_loss(best_model)
     plot_hyperparameter_comparison(tuning_table)
+    plot_confusion_matrix(best_model, X_test, y_test, label_encoder, dataset_name="Test")
+    plot_confusion_matrix(best_model, X_val, y_val, label_encoder, dataset_name="Validation")
+    plot_macro_f1(tuning_table)
     save_results(tuning_table)
