@@ -265,24 +265,19 @@ def plot_confusion_matrix(model, X, y, label_encoder, dataset_name):
 def plot_macro_f1(tuning_table):
     plt.figure(figsize=(12, 6))
 
-    for activation in tuning_table["activation"].unique():
-        for alpha in tuning_table["alpha"].unique():
+    for alpha in tuning_table["alpha"].unique():
+        results = tuning_table[tuning_table["alpha"] == alpha]
 
-            results = tuning_table[
-                (tuning_table["activation"] == activation) &
-                (tuning_table["alpha"] == alpha)
-            ]
-
-            plt.plot(
-                results["architecture"].astype(str),
-                results["val_f1"],
-                marker="o",
-                label=f"{activation}, Alpha={alpha}"
-            )
+        plt.plot(
+            results["architecture"].astype(str),
+            results["val_f1"],
+            marker="o",
+            label=f"Alpha = {alpha}"
+        )
 
     plt.xlabel("Hidden Layer Architecture")
     plt.ylabel("Validation Macro F1")
-    plt.title("Effect of Architecture, Activation and Regularization")
+    plt.title("Effect of Architecture and Regularization on Macro F1")
     plt.legend()
     plt.grid(alpha=0.3)
     plt.tight_layout()
@@ -292,6 +287,7 @@ def plot_macro_f1(tuning_table):
         dpi=300
     )
     plt.close()
+    
  
    
 def save_results(tuning_table):
