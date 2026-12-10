@@ -1,7 +1,7 @@
 from ucimlrepo import fetch_ucirepo 
 from sklearn.datasets import fetch_openml
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler, OneHotEncoder
+from sklearn.preprocessing import StandardScaler, OneHotEncoder, LabelEncoder
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
@@ -12,8 +12,6 @@ from sklearn.neural_network import MLPClassifier
 import pandas as pd, numpy as np
 import matplotlib.pyplot as plt
 import math
-import warnings
-warnings.filterwarnings('ignore')
 
 
 def clean_data(df):
@@ -173,7 +171,7 @@ def train_models(configs, X_train, y_train, X_val, y_val):
     return best_model, best_config, tuning_table 
 
 
-def evaluate_model(best_model, X_test, y_test):
+def evaluate_model(best_model, X_test, y_test, label_encoder):
     assert best_model is not None
 
     test_predictions = best_model.predict(X_test)
@@ -188,7 +186,7 @@ def evaluate_model(best_model, X_test, y_test):
     print("Macro F1:", test_f1)
 
     print("\nClassification Report:")
-    print(classification_report(y_test, test_predictions, zero_division=0))
+    print(classification_report(y_test, test_predictions, labels=label_encoder.transform(label_encoder.classes_), target_names=label_encoder.classes_, zero_division=0))
 
     return test_acc, test_f1
 
@@ -240,14 +238,23 @@ def save_results(tuning_table):
 if __name__ == "__main__":
     # fetch & clean dataset, train & evaluate model, and save results
     dataset = fetch_ucirepo(id=296)
+    
+    assert dataset.data is not None
     df = dataset.data.original
+    
     X, y = clean_data(df)
+    label_encoder = LabelEncoder()
+    y = pd.Series(np.asarray(label_encoder.fit_transform(y)), index=y.index)
+
+    # train, validate, and test the model
     X_train, X_val, X_test, y_train, y_val, y_test = split_data(X, y)
     X_train, X_val, X_test = preprocess_data(X_train, X_val, X_test)
     evaluate_baseline(y_train, y_val)
     configs = create_configs(seed=130)
     best_model, best_config, tuning_table = train_models(configs, X_train, y_train, X_val, y_val)
-    test_acc, test_f1 = evaluate_model(best_model, X_test, y_test)
+    test_acc, test_f1 = evaluate_model(best_model, X_test, y_test, label_encoder)
+    
+    # plot training loss and hyperparameter comparison, and save results
     plot_training_loss(best_model)
     plot_hyperparameter_comparison(tuning_table)
     save_results(tuning_table)
